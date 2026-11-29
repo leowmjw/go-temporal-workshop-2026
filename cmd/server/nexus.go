@@ -99,7 +99,7 @@ func (s *server) nexusPage(w http.ResponseWriter, r *http.Request) {
 <style>
 body{font:16px system-ui;max-width:960px;margin:auto;padding:2rem}
 .roles{display:flex;gap:.5rem;margin:1rem 0}
-.roles button{padding:.5rem 1rem;border:1px solid #999;border-radius:.5rem;background:#fff;cursor:pointer}
+.roles button{padding:.5rem 1rem;border:1px solid #bbb;border-radius:.5rem;background:#f1f3f5;color:#24292f;cursor:pointer}
 .roles button.active{background:#24292f;color:#fff;border-color:#24292f}
 .panel{border:1px solid #ddd;border-radius:.5rem;padding:1rem;margin-top:1rem}
 .wired{border-left:4px solid #1a7f37}
@@ -127,7 +127,7 @@ ol.trace li{margin:.3rem 0}
 <div class="panel" data-show="$role==='teama'">
 <h2>TeamA · namespace <code>`+workshop.TeamANamespace+`</code></h2>
 <p class="owns">Owns workflow: <strong>PAYMENT</strong> (<code>PaymentWorkflow</code> on task queue <code>`+workshop.TeamATaskQueue+`</code>)</p>
-<p>TeamA must not touch TeamB's database. It makes two typed calls through endpoint <code>`+workshop.NexusEndpointName+`</code>: a quick <code>`+workshop.NexusGetUserOp+`</code> lookup, then <code>`+workshop.NexusReviewCreditOp+`</code> — a <em>durable promise</em>: TeamB runs a real multi-stage review workflow and TeamA simply awaits the verdict, even if TeamB restarts mid-review.</p>
+<p>TeamA must not touch TeamB's database. It makes three typed calls through endpoint <code>`+workshop.NexusEndpointName+`</code>: <code>`+workshop.NexusGetPolicyOp+`</code> — a <em>standalone sync op</em> answered inline with no workflow started; a quick <code>`+workshop.NexusGetUserOp+`</code> lookup; then <code>`+workshop.NexusReviewCreditOp+`</code> — a <em>durable promise</em>: TeamB runs a real multi-stage review workflow and TeamA simply awaits the verdict, even if TeamB restarts mid-review.</p>
 <p>
 <label>user <input data-bind:userid size="8"></label>
 <label>credits <input data-bind:amount type="number" size="5" min="1"></label>
@@ -141,8 +141,8 @@ ol.trace li{margin:.3rem 0}
 <div class="panel" data-show="$role==='teamb'">
 <h2>TeamB · namespace <code>`+workshop.TeamBNamespace+`</code></h2>
 <p class="owns">Owns workflows: <strong>USER</strong> (<code>UserWorkflow</code>) and <strong>CREDIT&nbsp;REVIEW</strong> (<code>CreditReviewWorkflow</code>) on task queue <code>`+workshop.TeamBTaskQueue+`</code></p>
-<p class="owns">Serves Nexus service <code>`+workshop.NexusServiceName+`</code> · <code>`+workshop.NexusGetUserOp+`</code> → <code>UserWorkflow</code> (quick lookup) · <code>`+workshop.NexusReviewCreditOp+`</code> → <code>CreditReviewWorkflow</code> (long-running review, queryable stage, idempotent run ID)</p>
-<p>TeamB never exposes its database or internals — only this service contract. Every call from TeamA appears below within a few seconds (polling):</p>
+<p class="owns">Serves Nexus service <code>`+workshop.NexusServiceName+`</code> · <code>`+workshop.NexusGetPolicyOp+`</code> → <em>sync, answered inline — no workflow</em> · <code>`+workshop.NexusGetUserOp+`</code> → <code>UserWorkflow</code> (quick lookup) · <code>`+workshop.NexusReviewCreditOp+`</code> → <code>CreditReviewWorkflow</code> (long-running review, queryable stage, idempotent run ID)</p>
+<p>TeamB never exposes its database or internals — only this service contract. Workflow-backed calls from TeamA appear below within a few seconds (polling); the sync op leaves no trace here because it starts nothing:</p>
 <div data-on-interval__duration.3s="@get('/api/nexus/teamb/runs')">
 <div id="teamb-runs"><p class="muted">no handler runs seen yet</p></div>
 </div>
@@ -230,7 +230,7 @@ func (s *server) nexusPayment(w http.ResponseWriter, r *http.Request) {
 		if receipt.Status != "charged" {
 			cardClass, headline = "notwired", "Declined"
 		}
-		_ = sse.PatchElements(`<div id="receipt" class="panel ` + cardClass + `"><h3>Receipt · ` + html.EscapeString(receipt.PaymentID) + `</h3><p>` + headline + ` <strong>` + strconv.Itoa(receipt.Amount) + `</strong> credits · user <code>` + html.EscapeString(receipt.UserID) + `</code> — status ` + receipt.Status + `</p><ol class="trace">` + lines.String() + `</ol><p class="muted">The lookup and the multi-second credit review both crossed the namespace boundary through Nexus; TeamA never dialed TeamB directly.</p></div>`)
+		_ = sse.PatchElements(`<div id="receipt" class="panel ` + cardClass + `"><h3>Receipt · ` + html.EscapeString(receipt.PaymentID) + `</h3><p>` + headline + ` <strong>` + strconv.Itoa(receipt.Amount) + `</strong> credits · user <code>` + html.EscapeString(receipt.UserID) + `</code> — status ` + receipt.Status + `</p><ol class="trace">` + lines.String() + `</ol><p class="muted">The policy read was answered inline (no workflow), while the lookup and the multi-second credit review ran as workflows — all three crossed the namespace boundary through Nexus; TeamA never dialed TeamB directly.</p></div>`)
 		return
 	}
 	writeJSON(w, http.StatusOK, receipt)

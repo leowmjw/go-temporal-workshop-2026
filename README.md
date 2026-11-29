@@ -86,7 +86,7 @@ the concept, because they cannot be demonstrated on a local single-node server.
 | `/scenario/update-with-start` | Yes | Press **Apply +1 update** | Counter increments; pressing again updates the *same* workflow, not a new one |
 | `/scenario/standalone` | Yes | Pick a quote, **Forge it**, then Pause / Unpause / Cancel / Terminate | Live progress over SSE; unpause resumes at the same step on a higher attempt |
 | `/scenario/nexus` | Yes | Press **Charge user over Nexus** | Receipt trace crosses `team-a` → `team-b` |
-| `/scenario/dynamic` | No | Read the page | — |
+| `/scenario/dynamic` | Yes | Pick an operation button, or type any name | Result reports `handledBy: dynamic`; activity-backed ops call unregistered `dyn-*` activities |
 | `/scenario/external-storage` | No | Read the page | — |
 | `/scenario/worker-versioning` | No | Read the page | — |
 | `/scenario/cloud` | No | Read the page | — |
@@ -170,13 +170,44 @@ mise exec -- temporal operator namespace list
 mise exec -- temporal operator nexus endpoint list
 ```
 
-### 4. Reading-only scenarios
+### 4. Dynamic Workflows and Activities
 
-`/scenario/dynamic`, `/scenario/external-storage`, `/scenario/worker-versioning`, and
-`/scenario/cloud` explain capabilities that either need extra server configuration or
-are Cloud-only. They are deliberately not faked as local demos. The docs go deeper:
+Every operation on this page starts a workflow whose type name is registered **nowhere**,
+so the worker hands it to `DynamicWorkflow`. Three of them then call an activity that is
+also unregistered, which falls through to `DynamicActivity`.
 
-- [Dynamic Workflows and Activities](docs/scenarios/dynamic-registration.md)
+1. Open <http://127.0.0.1:8080/scenario/dynamic>.
+2. Press **reverse-quote** or **shout-quote**. Note the panel:
+   - `requestedWorkflowType` — the name that was started
+   - `handledBy: dynamic` — no concrete workflow matched
+   - `activity: dyn-reverse` / `dyn-upper` — also handled dynamically
+3. Press **count-quote** or **checksum-quote**. No activity is involved, so those fields are empty.
+4. Type your own name in the box and run it. It still succeeds — the handler echoes it.
+   That is the capability: unknown names at runtime work.
+5. Tick **Run as a registered workflow** and run again. The same endpoint now reports
+   `handledBy: static`, because `StateWorkflow` *is* registered. This is the contrast.
+
+Cross-check in Temporal's own history rather than trusting the page:
+
+```bash
+mise exec -- temporal workflow list --query 'WorkflowType="reverse-quote"'
+mise exec -- temporal workflow show --workflow-id <id-from-the-page>
+```
+
+The history records the workflow type as the string you asked for, and an
+`ActivityTaskScheduled` event names `dyn-reverse` even though no such activity is
+registered in the worker.
+
+One caveat worth knowing: a concrete registration always wins. If `reverse-quote` were
+ever registered for real, the dynamic handler would stop being used for it. A test
+asserts all six operations still resolve to `dynamic`.
+
+### 5. Reading-only scenarios
+
+`/scenario/external-storage`, `/scenario/worker-versioning`, and `/scenario/cloud` explain
+capabilities that either need extra server configuration or are Cloud-only. They are
+deliberately not faked as local demos. The docs go deeper:
+
 - [External Storage](docs/scenarios/external-storage.md)
 - [Worker Versioning](docs/scenarios/worker-versioning.md)
 - [Cloud-only roadmap](docs/scenarios/cloud-roadmap.md)

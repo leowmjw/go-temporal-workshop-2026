@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/leowmjw/go-temporal-workshop-2026/internal/workshop"
 	"github.com/stretchr/testify/require"
 )
 
@@ -58,6 +59,32 @@ func TestStandalonePageRendersQuotePickerAndControls(t *testing.T) {
 		require.Contains(t, body, "/api/forge/"+action)
 	}
 	require.Contains(t, body, "Talk is cheap. Show me the code.")
+}
+
+func TestDynamicPageRendersOperationsAndContrast(t *testing.T) {
+	t.Parallel()
+	s := &server{}
+	request := httptest.NewRequest(http.MethodGet, "/scenario/dynamic", nil)
+	response := httptest.NewRecorder()
+	s.dynamicPage(response, request)
+	require.Equal(t, http.StatusOK, response.Code)
+
+	body := response.Body.String()
+	require.Contains(t, body, "Dynamic Workflows and Activities")
+	for _, operation := range workshop.DynamicOperationNames() {
+		require.Contains(t, body, operation, "operation %s should be offered", operation)
+	}
+	require.Contains(t, body, `data-bind="registered"`)
+	require.Equal(t, 10, strings.Count(body, "<option value="), "every quote should be selectable")
+}
+
+func TestDynamicRunRequiresTemporal(t *testing.T) {
+	t.Parallel()
+	s := &server{}
+	request := httptest.NewRequest(http.MethodPost, "/api/dynamic/run", strings.NewReader(`{"operation":"echo","quoteId":1}`))
+	response := httptest.NewRecorder()
+	s.dynamicRun(response, request)
+	require.Equal(t, http.StatusServiceUnavailable, response.Code)
 }
 
 func TestForgeControlRejectsUnknownActionWithoutTemporal(t *testing.T) {

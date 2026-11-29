@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nexus-rpc/sdk-go/nexus"
 	"github.com/stretchr/testify/require"
 	"go.temporal.io/sdk/testsuite"
 )
@@ -163,4 +164,13 @@ func TestCreditReviewWorkflowDeclinesOverLimit(t *testing.T) {
 	require.NoError(t, env.GetWorkflowResult(&review))
 	require.Equal(t, "declined", review.Decision)
 	require.Contains(t, review.Reason, "credit limit")
+}
+
+func TestGetCreditPolicySyncHandler(t *testing.T) {
+	t.Parallel()
+	policy, err := GetCreditPolicy(context.Background(), nil, nexus.StartOperationOptions{})
+	require.NoError(t, err)
+	require.Equal(t, CreditLimit, policy.Limit)
+	require.Equal(t, "sync-inline", policy.Mode)
+	require.NotEmpty(t, policy.ServedBy)
 }

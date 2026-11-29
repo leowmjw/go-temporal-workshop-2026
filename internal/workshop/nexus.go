@@ -16,6 +16,7 @@ const (
 	NexusServiceName    = "user-directory"
 	NexusGetUserOp      = "get-user"
 	NexusReviewCreditOp = "review-credit"
+	NexusGetPolicyOp    = "get-credit-policy"
 
 	TeamANamespace = "team-a"
 	TeamBNamespace = "team-b"
@@ -69,6 +70,30 @@ var creditReviewStages = []string{
 	"checking exposure",
 	"scoring payment history",
 	"countersigning decision",
+}
+
+type CreditPolicy struct {
+	Limit    int    `json:"limit"`
+	Currency string `json:"currency"`
+	Mode     string `json:"mode"`
+	ServedBy string `json:"servedBy"`
+}
+
+// GetCreditPolicy is a standalone sync operation: it completes inline on the
+// handler worker within the Nexus deadline and starts no workflow. This is the
+// right shape for fast, read-only calls — nothing appears in TeamB's workflow
+// list, and no history events accumulate on either side.
+func GetCreditPolicy(ctx context.Context, _ nexus.NoValue, options nexus.StartOperationOptions) (CreditPolicy, error) {
+	servedBy := "local"
+	if temporalnexus.IsNexusOperation(ctx) {
+		servedBy = temporalnexus.GetOperationInfo(ctx).Namespace
+	}
+	return CreditPolicy{
+		Limit:    CreditLimit,
+		Currency: "workshop-credits",
+		Mode:     "sync-inline",
+		ServedBy: servedBy,
+	}, nil
 }
 
 func UserWorkflow(ctx workflow.Context, request GetUserRequest) (UserProfile, error) {
@@ -128,8 +153,9 @@ func NewUserDirectoryService() (*nexus.Service, error) {
 			// call for the same user+amount attaches to the same review run.
 			return client.StartWorkflowOptions{ID: fmt.Sprintf("credit-review-%s-%d", input.UserID, input.Amount)}, nil
 		})
+	getPolicy := nexus.NewSyncOperation(NexusGetPolicyOp, GetCreditPolicy)
 	service := nexus.NewService(NexusServiceName)
-	if err := service.Register(getUser, reviewCredit); err != nil {
+	if err := service.Register(getUser, reviewCredit, getPolicy); err != nil {
 		return nil, err
 	}
 	return service, nil
@@ -146,10 +172,19 @@ func PaymentWorkflow(ctx workflow.Context, request PaymentRequest) (PaymentRecei
 		Amount:    request.Amount,
 		Trace: []string{
 			fmt.Sprintf("1. PAYMENT %s started in namespace %q (TeamA)", info.WorkflowExecution.ID, info.Namespace),
-			fmt.Sprintf("2. quick typed lookup: %s/%s through endpoint %q", NexusServiceName, NexusGetUserOp, NexusEndpointName),
 		},
 	}
 	nexusClient := workflow.NewNexusClient(NexusEndpointName, NexusServiceName)
+
+	policyFuture := nexusClient.ExecuteOperation(ctx, NexusGetPolicyOp, nil,
+		workflow.NexusOperationOptions{ScheduleToCloseTimeout: 10 * time.Second})
+	var policy CreditPolicy
+	if err := policyFuture.Get(ctx, &policy); err != nil {
+		return PaymentReceipt{}, fmt.Errorf("nexus call %s/%s: %w", NexusServiceName, NexusGetPolicyOp, err)
+	}
+	receipt.Trace = append(receipt.Trace,
+		fmt.Sprintf("2. standalone sync op %s/%s answered inline by TeamB's worker in namespace %q — no workflow started, nothing appears in TeamB's run list (policy: limit %d %s)", NexusServiceName, NexusGetPolicyOp, policy.ServedBy, policy.Limit, policy.Currency),
+	)
 
 	profileFuture := nexusClient.ExecuteOperation(ctx, NexusGetUserOp, GetUserRequest{UserID: request.UserID},
 		workflow.NexusOperationOptions{ScheduleToCloseTimeout: time.Minute})

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"go.temporal.io/sdk/activity"
-	"go.temporal.io/sdk/converter"
 	"go.temporal.io/sdk/workflow"
 )
 
@@ -148,22 +147,4 @@ func QuoteByID(id int) (Quote, bool) {
 		}
 	}
 	return Quote{}, false
-}
-
-func DynamicWorkflow(ctx workflow.Context, args converter.EncodedValues) (string, error) {
-	info := workflow.GetInfo(ctx)
-	var payload string
-	if err := args.Get(&payload); err != nil {
-		return "", err
-	}
-	return fmt.Sprintf(`{"dynamicWorkflow":"%s","args":%q}`, info.WorkflowType.Name, payload), nil
-}
-
-func DynamicActivity(ctx context.Context, args converter.EncodedValues) (string, error) {
-	info := activity.GetInfo(ctx)
-	var payload string
-	if err := args.Get(&payload); err != nil {
-		return "", err
-	}
-	return fmt.Sprintf(`{"dynamicActivity":"%s","args":%q}`, info.ActivityType.Name, payload), nil
 }

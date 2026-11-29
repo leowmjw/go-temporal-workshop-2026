@@ -22,8 +22,12 @@ Two teams, two namespaces, one typed contract:
 | TeamB (handler) | `team-b` | `workshop-team-b` | `UserWorkflow` (USER), `CreditReviewWorkflow` (CREDIT REVIEW), Nexus service `user-directory` |
 
 TeamA's `PaymentWorkflow` charges a user it does not own. Through the endpoint
-`workshop-user-directory` it makes two typed calls:
+`workshop-user-directory` it makes three typed calls — one per operation shape:
 
+- `get-credit-policy` — a **standalone sync operation**: answered inline on TeamB's
+  worker within the Nexus deadline, starting no workflow. Nothing appears in TeamB's
+  workflow list and no history events accumulate. The right shape for fast, read-only
+  calls.
 - `get-user` — a quick lookup backed by `UserWorkflow`.
 - `review-credit` — a **durable promise** backed by `CreditReviewWorkflow`: a
   multi-stage review that takes several seconds, exposes a `Stage` query, and returns
@@ -98,5 +102,8 @@ durable promises, not cheap remote calls:
   namespace — one granular call costs several times an activity's Actions, on two
   namespaces, and counts toward both namespaces' rate limits.
 
-Use Nexus for coarse-grained, long-lived, cross-team operations. Use activities,
-queries, or replicated local state for frequent fine-grained reads.
+Use Nexus for coarse-grained, long-lived, cross-team operations. When a cross-team
+read really is needed, a standalone sync operation (`get-credit-policy` in this demo)
+is the cheapest Nexus shape — inline, no workflow, no history growth — but it still
+costs more than an activity, a query, or reading replicated local state. Reserve
+frequent fine-grained reads for those primitives.
