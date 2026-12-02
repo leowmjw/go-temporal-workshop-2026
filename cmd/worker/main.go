@@ -29,6 +29,9 @@ func main() {
 
 	w := worker.New(c, taskQueue, worker.Options{})
 	w.RegisterWorkflow(workshop.StateWorkflow)
+	w.RegisterWorkflow(workshop.ScheduledReportWorkflow)
+	w.RegisterWorkflow(workshop.DelayedReportWorkflow)
+	w.RegisterWorkflow(workshop.TaggedWorkWorkflow)
 	w.RegisterActivity(workshop.StandaloneNotification)
 	w.RegisterActivity(workshop.ForgeQuoteActivity)
 	w.RegisterDynamicWorkflow(workshop.DynamicWorkflow, workflow.DynamicRegisterOptions{})

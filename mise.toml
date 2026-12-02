@@ -1,6 +1,7 @@
 min_version = "2026.11.0"
 
 [tools]
+agy = "latest"
 go = "1.27"
 overmind = "latest"
 temporal = "latest"

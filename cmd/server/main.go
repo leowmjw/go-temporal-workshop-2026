@@ -50,6 +50,9 @@ func main() {
 	mux.HandleFunc("GET /{$}", s.home)
 	mux.HandleFunc("GET /scenario/nexus", s.nexusPage)
 	mux.HandleFunc("GET /scenario/dynamic", s.dynamicPage)
+	mux.HandleFunc("GET /scenario/schedules", s.schedulesPage)
+	mux.HandleFunc("GET /scenario/start-delay", s.startDelayPage)
+	mux.HandleFunc("GET /scenario/search-attributes", s.searchAttributesPage)
 	mux.HandleFunc("GET /scenario/{name}", s.scenario)
 	mux.HandleFunc("GET /health", s.health)
 	mux.Handle("GET /static/", http.FileServer(http.FS(staticFiles)))
@@ -61,6 +64,17 @@ func main() {
 	mux.HandleFunc("GET /api/nexus/status", s.nexusStatus)
 	mux.HandleFunc("POST /api/nexus/payment", s.nexusPayment)
 	mux.HandleFunc("GET /api/nexus/teamb/runs", s.nexusTeamBRuns)
+	mux.HandleFunc("GET /api/schedules/status", s.schedulesStatus)
+	mux.HandleFunc("POST /api/schedules/create", s.schedulesCreate)
+	mux.HandleFunc("POST /api/schedules/{action}", s.schedulesControl)
+	mux.HandleFunc("POST /api/start-delay/schedule", s.startDelaySchedule)
+	mux.HandleFunc("POST /api/start-delay/signal-with-start", s.startDelaySignalWithStart)
+	mux.HandleFunc("POST /api/start-delay/signal", s.startDelaySignal)
+	mux.HandleFunc("GET /api/start-delay/status", s.startDelayStatus)
+	mux.HandleFunc("POST /api/search-attributes/create", s.searchAttributesCreate)
+	mux.HandleFunc("POST /api/search-attributes/escalate", s.searchAttributesEscalate)
+	mux.HandleFunc("POST /api/search-attributes/finish", s.searchAttributesFinish)
+	mux.HandleFunc("GET /api/search-attributes/list", s.searchAttributesList)
 	mux.HandleFunc("GET /api/snapshot", s.snapshot)
 
 	httpAddress := env("WORKSHOP_HTTP_ADDR", "0.0.0.0:8080")
@@ -82,7 +96,7 @@ func (s *server) home(w http.ResponseWriter, r *http.Request) {
 	writeHTML(w, `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Temporal Go Workshop 2025–2026</title><script type="module" src="/static/datastar.js"></script>
 <style>body{font-family:system-ui;margin:0;display:grid;grid-template-columns:260px 1fr}nav{padding:1rem;border-right:1px solid #ddd}main{padding:1.5rem}a{display:block;margin:.6rem 0}.tag{font-size:.8rem;color:#555}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem}.card{border:1px solid #ddd;border-radius:.5rem;padding:1rem}</style></head><body>
-<nav><h2>Go workshop</h2><a href="/">Overview</a><a href="/scenario/update-with-start">Update-With-Start</a><a href="/scenario/standalone">Standalone Activities</a><a href="/scenario/nexus">Nexus</a><a href="/scenario/dynamic">Dynamic Workflows</a><a href="/scenario/external-storage">External Storage</a><a href="/scenario/worker-versioning">Worker Versioning</a><a href="/scenario/cloud">Cloud roadmap</a></nav>
+<nav><h2>Go workshop</h2><a href="/">Overview</a><a href="/scenario/update-with-start">Update-With-Start</a><a href="/scenario/standalone">Standalone Activities</a><a href="/scenario/nexus">Nexus</a><a href="/scenario/dynamic">Dynamic Workflows</a><a href="/scenario/external-storage">External Storage</a><a href="/scenario/worker-versioning">Worker Versioning</a><a href="/scenario/cloud">Cloud roadmap</a><h3>2024 archive</h3><a href="/scenario/schedules">Schedules</a><a href="/scenario/start-delay">Start Delay</a><a href="/scenario/search-attributes">Typed Search Attributes</a></nav>
 <main><h1>New Temporal capabilities for Go, 2025–2026</h1><p>Each local demo replaces an older, more complex pattern.</p>
 <div class="grid">
 <div class="card"><h3><a href="/scenario/update-with-start">Update-With-Start</a></h3><p class="tag">Server GA · June 2025</p><p>Start-or-update + wait for an accepted result in one round trip.</p></div>
@@ -91,6 +105,12 @@ func (s *server) home(w http.ResponseWriter, r *http.Request) {
 <div class="card"><h3><a href="/scenario/dynamic">Dynamic registration</a></h3><p class="tag">Go SDK · July 2025</p><p>Register fallback workflows and activities by name.</p></div>
 <div class="card"><h3><a href="/scenario/external-storage">External Storage</a></h3><p class="tag">Preview · 2026</p><p>Payload claim-checks avoid large Event History records.</p></div>
 <div class="card"><h3><a href="/scenario/worker-versioning">Worker Versioning</a></h3><p class="tag">Preview · 2025</p><p>Pin or route workflow runs across worker deployments.</p></div>
+</div>
+<h2>2024 archive</h2>
+<div class="grid">
+<div class="card"><h3><a href="/scenario/schedules">Schedules</a></h3><p class="tag">GA · Nov 2023 (2024 flagship)</p><p>Durable cron replacement with pause, trigger, and backfill.</p></div>
+<div class="card"><h3><a href="/scenario/start-delay">Start Delay</a></h3><p class="tag">All SDKs · June 2024</p><p>Defer the first workflow task; bypass immediately with Signal-With-Start.</p></div>
+<div class="card"><h3><a href="/scenario/search-attributes">Typed Search Attributes</a></h3><p class="tag">Go SDK v1.28 · July 2024</p><p>Compile-time typed keys for upserts and Visibility filtering.</p></div>
 </div></main></body></html>`)
 }
 

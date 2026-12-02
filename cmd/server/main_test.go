@@ -22,6 +22,9 @@ func TestHomeAndHealth(t *testing.T) {
 	mux.ServeHTTP(response, request)
 	require.Equal(t, http.StatusOK, response.Code)
 	require.Contains(t, response.Header().Get("Content-Type"), "text/html")
+	for _, href := range []string{"/scenario/schedules", "/scenario/start-delay", "/scenario/search-attributes"} {
+		require.Contains(t, response.Body.String(), href)
+	}
 
 	request = httptest.NewRequest(http.MethodGet, "/health", nil)
 	response = httptest.NewRecorder()

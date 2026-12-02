@@ -15,6 +15,9 @@ The workshop uses the **Temporal CLI development server**, Go SDK **v1.51.0**, G
 | External Storage / Claim-Check | Public preview, 2026 | Move large payloads outside Event History and pass a small reference |
 | Worker Versioning | Preview in 2025; verify Cloud/status before demo | Safer deployment routing and pinned executions |
 | Poller / resource autoscaling | GA/preview per rollout | Less fixed-poller tuning and capacity engineering |
+| Schedules (2024 archive) | GA Nov 2023; flagship early-2024 push | Server-side ScheduleClient with pause, trigger, and backfill instead of legacy cron workflows |
+| Start Delay (2024 archive) | All SDKs, June 2024 | `StartWorkflowOptions.StartDelay` instead of sleep-first wrapper workflows; `SignalWithStartWorkflow` bypasses remaining delay |
+| Typed Search Attributes (2024 archive) | Go SDK v1.28, July 2024 | Compile-time typed keys (`SearchAttributeKey*`) for upserts and Visibility queries instead of stringly-typed maps |
 
 Cloud-only capabilities are indexed in the UI for future advanced demos, but are not falsely represented as self-contained local demos:
 
@@ -87,6 +90,9 @@ the concept, because they cannot be demonstrated on a local single-node server.
 | `/scenario/standalone` | Yes | Pick a quote, **Forge it**, then Pause / Unpause / Cancel / Terminate | Live progress over SSE; unpause resumes at the same step on a higher attempt |
 | `/scenario/nexus` | Yes | Press **Charge user over Nexus** | Receipt trace crosses `team-a` → `team-b` |
 | `/scenario/dynamic` | Yes | Pick an operation button, or type any name | Result reports `handledBy: dynamic`; activity-backed ops call unregistered `dyn-*` activities |
+| `/scenario/schedules` | Yes | Create schedule, Pause/Unpause, **Trigger now**, **Backfill missed 3m**, Delete | `ScheduledReportWorkflow` runs appear; backfilled runs show nominal vs actual time |
+| `/scenario/start-delay` | Yes | **Schedule with Start Delay** (+30s), then **Bypass delay (Signal-With-Start)** | Execution sits in `WAITING_IN_START_DELAY`, then completes immediately with `expedited: true` |
+| `/scenario/search-attributes` | Yes | Start tagged workflows, filter by Team/Env/Min priority, **Escalate to P90** | Live `UpsertTypedSearchAttributes` updates priority in Visibility and matches filtered queries |
 | `/scenario/external-storage` | No | Read the page | — |
 | `/scenario/worker-versioning` | No | Read the page | — |
 | `/scenario/cloud` | No | Read the page | — |
@@ -248,6 +254,9 @@ mise run e2e
 - [Standalone Activities](docs/scenarios/standalone-activities.md)
 - [Nexus](docs/scenarios/nexus.md)
 - [Dynamic Workflows and Activities](docs/scenarios/dynamic-registration.md)
+- [Schedules (2024 archive)](docs/scenarios/schedules.md)
+- [Start Delay (2024 archive)](docs/scenarios/start-delay.md)
+- [Typed Search Attributes (2024 archive)](docs/scenarios/search-attributes.md)
 - [External Storage](docs/scenarios/external-storage.md)
 - [Worker Versioning](docs/scenarios/worker-versioning.md)
 - [Cloud-only roadmap](docs/scenarios/cloud-roadmap.md)

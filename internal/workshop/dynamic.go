@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"hash/fnv"
+	"slices"
 	"strings"
 	"time"
 
@@ -49,12 +50,7 @@ func DynamicOperationNames() []string {
 }
 
 func IsKnownDynamicOperation(name string) bool {
-	for _, operation := range DynamicOperationNames() {
-		if operation == name {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(DynamicOperationNames(), name)
 }
 
 // DynamicCall is the single struct the demo passes to both the static and the
